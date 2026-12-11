@@ -22,7 +22,7 @@ const DAYS = Number(process.env.DAYS || 8);
 const useClaude = !process.env.NO_CLAUDE && Boolean(process.env.ANTHROPIC_API_KEY || process.env.ANTHROPIC_AUTH_TOKEN);
 // The most the cleanup may spend on Claude in one day, across every run that
 // day. Meals past the cap are tidied by rules and picked up on a later day.
-const DAILY_CAP = Number(process.env.ORGANIZER_DAILY_USD || 1.5);
+const DAILY_CAP = Number(process.env.ORGANIZER_DAILY_USD || 2);
 
 const readJson = (file, fallback) => {
   try {

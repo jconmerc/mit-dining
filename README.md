@@ -17,6 +17,10 @@ Organised meals are cached in `pipeline/cache/` by their content. A breakfast th
 
 While a late night is on (Maseeh and Simmons, into the small hours), the page opens on it: a box at the top says what each hall has, and calls out breakfast foods by name when Maseeh is doing breakfast. Picking Late Night lists only the halls that serve it. The box works from the menu's own item names, so it needs no Claude key.
 
+## First visit and the home screen
+
+A first visit opens with a "Hello, Sigma Nu!" note that goes away for good once it's closed. On a phone, an "Add to Home Screen" button sits at the top right: on Android it brings up Chrome's own install prompt when Chrome offers one, and otherwise, and on iPhones and iPads, it shows the steps. It isn't shown on computers or once the site is opened from the home screen.
+
 ## Run it
 
 ```bash
@@ -85,9 +89,10 @@ Then put the address `wrangler deploy` printed into `site/js/config.js` and push
 | How Claude is told to tidy a meal | `SYSTEM` in `pipeline/organize.mjs` (bump `VERSION` so cached meals are redone) |
 | The checks on Claude's answer | `problemsWith` and `settle` in `pipeline/organize.mjs` |
 | Which Claude model tidies | `ORGANIZER_MODEL` (default `claude-haiku-5-5`) |
-| The most the cleanup may spend per day | `ORGANIZER_DAILY_USD` (default 1.5); today's total is in `pipeline/cache/spend.json` |
+| The most the cleanup may spend per day | `ORGANIZER_DAILY_USD` (default 2); today's total is in `pipeline/cache/spend.json` |
 | How many days ahead | `DAYS` (default 8) |
 | Colors and layout | the `<style>` block in `site/index.html` |
+| The welcome note and the home screen help | `site/index.html` and `site/js/home.js` |
 | Views, filters, day and meal picking | `site/js/app.js` |
 | The late-night box, and which foods count as breakfast | `renderTonight`, `BREAKFAST` and `FILLER` in `site/js/app.js` |
 | How the question box answers | `RULES` in `site/js/context.js` |
