@@ -10,6 +10,11 @@
 <meta name="color-scheme" content="light dark">
 <meta name="theme-color" content="#f5f0e6" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0d0d0d" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Dining">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='15' fill='%231c1b19'/%3E%3Ccircle cx='16' cy='16' r='9' fill='none' stroke='%23f5f0e6' stroke-width='2'/%3E%3C/svg%3E">
 <style>
   /* Cream paper and black ink by day, the reverse at night. No other colors
@@ -152,6 +157,22 @@
   .bk b, .bkw { color: var(--warn); font-weight: 600; }
   .sumbk { padding-top: 10px; }
 
+  /* A first visit's hello, and the home screen help. */
+  .install { flex: none; align-self: center; padding: 6px 12px; border: 1px solid var(--ink); border-radius: 999px; background: var(--paper); cursor: pointer; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
+  .welcome { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 18px 0 6px; padding: 14px 16px; border-radius: 8px; background: var(--ink); color: var(--bg); max-width: 760px; }
+  .welcome h2 { margin: 0; font: 400 24px/1.2 "Iowan Old Style", Palatino, Georgia, serif; }
+  .welcome p { margin: 2px 0 0; opacity: .8; font-size: 14.5px; }
+  .welcome > div { flex: 1 1 240px; }
+  .welcome button { flex: none; height: 40px; padding: 0 22px; border: 0; border-radius: 8px; background: var(--bg); color: var(--ink); font-weight: 600; cursor: pointer; }
+  .howto { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .45); }
+  .howto > div { width: 100%; max-width: 520px; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; background: var(--paper); }
+  .howto h2 { margin: 0 0 10px; font: 400 24px/1.2 "Iowan Old Style", Palatino, Georgia, serif; }
+  .howto ol { margin: 0 0 16px; padding-left: 22px; font-size: 16px; }
+  .howto li { padding: 5px 0; }
+  .howto .ico { width: 22px; height: 22px; vertical-align: -5px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+  .howto svg circle { fill: currentColor; stroke: none; }
+  .howto button { width: 100%; height: 48px; border: 0; border-radius: 8px; background: var(--ink); color: var(--bg); font-weight: 600; cursor: pointer; }
+
   footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--ink); color: var(--soft); font-size: 13px; }
   footer p { margin: 0 0 3px; }
 
@@ -162,6 +183,10 @@
     .page { padding: 18px 16px 24px; }
     h1 { font-size: 30px; }
     .fresh, .tries, .days, aside, #title { display: none; }
+    .top { flex-wrap: nowrap; }
+    .install { margin-left: auto; }
+    .welcome { margin: 14px 0 4px; }
+    .welcome button { width: 100%; height: 46px; }
     .ask { margin: 14px 0 16px; }
     .askbar input, .keybox input, .go { height: 48px; border-radius: 8px; }
     .cols { display: block; }
@@ -218,7 +243,13 @@
   <header class="top">
     <h1>MIT Dining</h1>
     <span class="fresh" id="fresh"></span>
+    <button class="install" id="install" type="button" hidden>Add to Home Screen</button>
   </header>
+
+  <section class="welcome" id="welcome" aria-label="Welcome" hidden>
+    <div><h2>Hello, Sigma Nu!</h2><p>Every dining hall's menu for the week in one place. At late night it opens on what Maseeh and Simmons have.</p></div>
+    <button id="welcomeok" type="button">Okay</button>
+  </section>
 
   <section class="tonight" id="tonight" aria-label="Late night now" hidden></section>
 
@@ -269,6 +300,11 @@
   </footer>
 </div>
 
+<div class="howto" id="howto" role="dialog" aria-modal="true" aria-labelledby="howtotitle" hidden>
+  <div><h2 id="howtotitle">Add to your Home Screen</h2><ol id="howtosteps"></ol><button id="howtook" type="button">Okay</button></div>
+</div>
+
+<script type="module" src="js/home.js"></script>
 <script type="module" src="js/app.js"></script>
 </body>
 </html>

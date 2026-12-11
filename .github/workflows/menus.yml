@@ -37,6 +37,16 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # One tiny request, so every run says on its page whether the Claude
+      # key works, even when the day's cleanup budget is already spent.
+      - name: Check the Claude key
+        continue-on-error: true
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        run: |
+          if [ -z "$ANTHROPIC_API_KEY" ]; then echo "No ANTHROPIC_API_KEY secret is set."; exit 0; fi
+          node pipeline/check-key.mjs || { echo "::warning title=Claude key not working::See the Check the Claude key step for the reason."; exit 1; }
+
       # If the menus can't be read, the site is still published with the
       # menus it already has, and the run is marked failed at the end.
       - name: Fetch and organise the menus
