@@ -19,7 +19,7 @@ While a late night is on (Maseeh and Simmons, into the small hours), the page op
 
 ## First visit and the home screen
 
-A first visit opens with a "Hello, Sigma Nu!" note that goes away for good once it's closed. On a phone, an "Add to Home Screen" button sits at the top right: on Android it brings up Chrome's own install prompt when Chrome offers one, and otherwise, and on iPhones and iPads, it shows the steps. It isn't shown on computers or once the site is opened from the home screen.
+On a phone, an "Add to Home Screen" button sits at the top right: on Android it brings up Chrome's own install prompt when Chrome offers one, and otherwise, and on iPhones and iPads, it shows the steps. It isn't shown on computers or once the site is opened from the home screen.
 
 ## Run it
 
@@ -92,7 +92,7 @@ Then put the address `wrangler deploy` printed into `site/js/config.js` and push
 | The most the cleanup may spend per day | `ORGANIZER_DAILY_USD` (default 2); today's total is in `pipeline/cache/spend.json` |
 | How many days ahead | `DAYS` (default 8) |
 | Colors and layout | the `<style>` block in `site/index.html` |
-| The welcome note and the home screen help | `site/index.html` and `site/js/home.js` |
+| The home screen help | `site/index.html` and `site/js/home.js` |
 | Views, filters, day and meal picking | `site/js/app.js` |
 | The late-night box, and which foods count as breakfast | `renderTonight`, `BREAKFAST` and `FILLER` in `site/js/app.js` |
 | How the question box answers | `RULES` in `site/js/context.js` |
