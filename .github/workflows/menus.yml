@@ -28,7 +28,7 @@ jobs:
     runs-on: ubuntu-latest
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy.outputs.page_url || steps.deploy_again.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -61,7 +61,17 @@ jobs:
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
+      # Publishing sometimes starts before GitHub lists the files just
+      # uploaded ("No artifacts named github-pages were found"), or Pages
+      # says to try again later. Either way, wait a little and try once more.
       - id: deploy
+        uses: actions/deploy-pages@v4
+        continue-on-error: true
+      - name: Wait before publishing again
+        if: steps.deploy.outcome == 'failure'
+        run: sleep 20
+      - id: deploy_again
+        if: steps.deploy.outcome == 'failure'
         uses: actions/deploy-pages@v4
 
       - name: Report a failed refresh
