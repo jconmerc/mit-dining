@@ -15,7 +15,7 @@ Organised meals are cached in `pipeline/cache/` by their content. A breakfast th
 
 ## Late night
 
-While a late night is on (Maseeh and Simmons, into the small hours), the page opens on it: a box at the top says what each hall has, and calls out breakfast foods by name when Maseeh is doing breakfast. Picking Late Night lists only the halls that serve it. The box works from the menu's own item names, so it needs no Claude key.
+While a late night is on (Maseeh and Simmons, into the small hours), the page opens on it: a box at the top says what each hall has, and calls out breakfast foods by name when Maseeh is doing breakfast. Picking Late Night lists only the halls that serve it. Lunch and brunch share one tab, Lunch/Brunch, since they run at the same time of day; picking it lists only the halls serving either. The box works from the menu's own item names, so it needs no Claude key.
 
 ## First visit and the home screen
 
