@@ -132,7 +132,8 @@ function breakfastAt(hall, meal) {
   const found = foods(hall, meal).filter((name) => BREAKFAST.test(name));
   return found.some((name) => STRONG_BREAKFAST.test(name)) || found.length >= 2 ? found : [];
 }
-const lower = (name, i) => (i === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1));
+// "Grilled chicken" reads as "grilled chicken" mid-list; "BBQ tofu" keeps its capitals.
+const lower = (name, i) => (i === 0 || /^[A-Z]{2}/.test(name) ? name : name.charAt(0).toLowerCase() + name.slice(1));
 const joinNames = (names, start = 0) => names.map((name, i) => lower(name, i + start)).join(", ");
 
 // The late night going on now, if any: today's, or last night's when it's
