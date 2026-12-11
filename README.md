@@ -11,7 +11,7 @@ One page with every MIT dining hall's menu for the next eight days, cleaned up s
 3. **Check.** Claude's answer is only used if every item on the vendor's list is accounted for exactly once and nothing was added. A name that no longer matches its item is replaced with the vendor's. If the answer fails, Claude is asked once more with the problems listed; if it fails again, or there's no key, that meal is tidied by plain rules instead.
 4. **Write.** `pipeline/build.mjs` writes `site/data/days/<date>.json` and `site/data/index.json`.
 
-Organised meals are cached in `pipeline/cache/` by their content. A breakfast that's the same every weekday is sent to Claude once, and running the build twice costs nothing the second time.
+Organised meals are cached in `pipeline/cache/` by their content. A breakfast that's the same every weekday is sent to Claude once, and running the build twice costs nothing the second time. A meal whose answer from Claude failed the checks twice keeps its rules version and isn't sent again until the model or the prompt's `VERSION` changes. Each run's cost counts cache tokens too, priced for the model that actually answered.
 
 ## Run it
 
@@ -80,7 +80,7 @@ Then put the address `wrangler deploy` printed into `site/js/config.js` and push
 | Which halls are listed | `pipeline/halls.mjs` |
 | How Claude is told to tidy a meal | `SYSTEM` in `pipeline/organize.mjs` (bump `VERSION` so cached meals are redone) |
 | The checks on Claude's answer | `problemsWith` and `settle` in `pipeline/organize.mjs` |
-| Which Claude model tidies | `ORGANIZER_MODEL` (default `claude-opus-5-5`) |
+| Which Claude model tidies | `ORGANIZER_MODEL` (default `claude-haiku-5-5`) |
 | The most the cleanup may spend per day | `ORGANIZER_DAILY_USD` (default 1.5); today's total is in `pipeline/cache/spend.json` |
 | How many days ahead | `DAYS` (default 8) |
 | Colors and layout | the `<style>` block in `site/index.html` |
