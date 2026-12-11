@@ -13,6 +13,10 @@ One page with every MIT dining hall's menu for the next eight days, cleaned up s
 
 Organised meals are cached in `pipeline/cache/` by their content. A breakfast that's the same every weekday is sent to Claude once, and running the build twice costs nothing the second time. A meal whose answer from Claude failed the checks twice keeps its rules version and isn't sent again until the model or the prompt's `VERSION` changes. Each run's cost counts cache tokens too, priced for the model that actually answered.
 
+## Late night
+
+While a late night is on (Maseeh and Simmons, into the small hours), the page opens on it: a box at the top says what each hall has, and calls out breakfast foods by name when Maseeh is doing breakfast. Picking Late Night lists only the halls that serve it. The box works from the menu's own item names, so it needs no Claude key.
+
 ## Run it
 
 ```bash
@@ -85,6 +89,7 @@ Then put the address `wrangler deploy` printed into `site/js/config.js` and push
 | How many days ahead | `DAYS` (default 8) |
 | Colors and layout | the `<style>` block in `site/index.html` |
 | Views, filters, day and meal picking | `site/js/app.js` |
+| The late-night box, and which foods count as breakfast | `renderTonight`, `BREAKFAST` and `FILLER` in `site/js/app.js` |
 | How the question box answers | `RULES` in `site/js/context.js` |
 | The shared budget and per-visitor limits | `vars` in `worker/wrangler.jsonc` |
 | The Claude SDK the page loads | `npm run vendor` rebuilds `site/js/anthropic.js` |

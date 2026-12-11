@@ -135,6 +135,23 @@
   .wday p:last-child { margin-bottom: 0; }
   .wday p span { color: var(--soft); font-size: 13px; }
 
+  /* Late night, shown first while it's on. */
+  .tonight { margin: 18px 0 6px; padding: 14px 16px 6px; border: 1px solid var(--ink); border-radius: 8px; background: var(--paper); max-width: 760px; }
+  .tnhead { display: flex; align-items: baseline; gap: 12px; margin-bottom: 4px; }
+  .tnhead h2 { margin: 0; font: 400 22px/1.2 "Iowan Old Style", Palatino, Georgia, serif; }
+  .tnhead .plain { margin-left: auto; color: var(--soft); font-size: 14px; }
+  .tn { padding: 10px 0; border-top: 1px solid var(--line); }
+  .tnhead + .tn { border-top: 0; }
+  .tn header { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 10px; }
+  .tn header b { font-size: 18px; }
+  .tn .hrs { color: var(--soft); }
+  .tn .live { color: var(--good); }
+  .tn p { margin: 4px 0 0; }
+  .tn .plain { display: inline-block; margin-top: 6px; font-size: 14px; }
+  .bk { margin: 8px 0 0; }
+  .bk b, .bkw { color: var(--warn); font-weight: 600; }
+  .sumbk { padding-top: 10px; }
+
   footer { margin-top: 28px; padding-top: 14px; border-top: 1px solid var(--ink); color: var(--soft); font-size: 13px; }
   footer p { margin: 0 0 3px; }
 
@@ -189,6 +206,9 @@
     .wday { padding: 16px 0; }
     .wday > .plain { margin-bottom: 6px; font-size: 18px; }
     .wday p { margin-bottom: 8px; }
+    .tonight { margin: 14px 0 4px; padding: 14px 14px 4px; }
+    .tn header b { font-size: 20px; }
+    .tn .plain { display: block; box-sizing: border-box; width: 100%; margin: 10px 0 4px; padding: 11px; border: 1px solid var(--ink); border-radius: 8px; text-align: center; text-decoration: none; font-weight: 600; font-size: 16px; }
     .wday p span { display: block; font-size: 12px; font-weight: 600; letter-spacing: .07em; text-transform: uppercase; }
   }
 </style>
@@ -199,6 +219,8 @@
     <h1>MIT Dining</h1>
     <span class="fresh" id="fresh"></span>
   </header>
+
+  <section class="tonight" id="tonight" aria-label="Late night now" hidden></section>
 
   <section class="ask" aria-label="Ask about the menus">
     <form class="askbar" id="askform">

@@ -300,7 +300,9 @@ function staplesFrom(refs, used) {
 // ------------------------------------------------------------- rule-based
 
 const BAR = /omelet|salad bar|topping|deli|grill topping|cold bar/i;
-const MAINS = /comfort|global|action|special|plant|asian|kosher|stir|oasis|classic|pizza|grill|entr/i;
+const MAINS = /comfort|global|action|special|plant|asian|kosher|stir|oasis|classic|pizza|grill|entr|late night/i;
+// Things that sit beside the mains every night and never make the meal.
+const FILLER = /potato chips|yogurt|fruit salad|garden salad|cucumber salad|syrup|ketchup|soy sauce|pickled ginger|wasabi/i;
 
 // The no-Claude version. It can't rename or regroup with any judgment, but it
 // hides blanks and folds the obvious ingredient bars into one line.
@@ -311,8 +313,11 @@ export function organizeByRules(meal) {
     const items = station.items.filter((i) => i.featured && i.label && !/^certified by/i.test(i.options[0] || ""));
     if (!items.length) continue;
     const dishes = [];
-    // A long list at one station is nearly always a bar and its fixings.
-    if ((BAR.test(station.name) && items.length > 5) || items.length > 8) {
+    // A long list at one station is nearly always a bar and its fixings. A
+    // specials or mains station is the exception: Maseeh's late night puts
+    // pancakes, eggs and the grill under one "Late night special", and folding
+    // that into one line hid the fact that it was breakfast night.
+    if ((BAR.test(station.name) && items.length > 5) || (items.length > 8 && !MAINS.test(station.name))) {
       dishes.push({
         name: tidy(station.name),
         kind: "build_your_own",
@@ -325,7 +330,7 @@ export function organizeByRules(meal) {
         dishes.push({
           name: tidy(item.label),
           kind: "other",
-          headline: MAINS.test(station.name) && !BAR.test(station.name),
+          headline: MAINS.test(station.name) && !BAR.test(station.name) && !FILLER.test(item.label),
           note: null,
           parts: [{ id: item.id, name: tidy(item.label) }],
         });
