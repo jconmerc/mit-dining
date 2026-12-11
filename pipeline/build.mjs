@@ -96,8 +96,10 @@ async function main() {
   const todo = [];
   for (const [key, job] of wanted) {
     const hit = readJson(path.join(CACHE, "meals", key + ".json"), null);
-    // A meal that fell back to rules is tried again once Claude is available.
-    const settled = hit && hit.by !== "rules" && hit.by !== "preview";
+    // A meal that fell back to rules is tried again once Claude is available,
+    // unless Claude already answered it and the answer couldn't be used
+    // (gaveUp): sending it again would pay for the same failure every run.
+    const settled = hit && hit.by !== "preview" && (hit.by !== "rules" || Boolean(hit.gaveUp));
     if (settled || (hit && hit.by === "preview" && !useClaude)) organized.set(key, hit);
     else todo.push({ key, hit, ...job });
   }
@@ -220,7 +222,7 @@ async function main() {
   );
   if (usage.calls) {
     console.log(
-      `Claude: ${usage.calls} calls, ${usage.input} in / ${usage.output} out tokens, about $${costSoFar().toFixed(2)}; ${usage.retries} re-asked, ${usage.fallbacks} fell back to rules`,
+      `Claude: ${usage.calls} calls, ${usage.input} in / ${usage.cacheWrite} cache written / ${usage.cacheRead} cache read / ${usage.output} out tokens, about $${costSoFar().toFixed(2)}; ${usage.retries} re-asked, ${usage.fallbacks} fell back to rules (${usage.gaveUp} won't be sent again)`,
     );
   }
 

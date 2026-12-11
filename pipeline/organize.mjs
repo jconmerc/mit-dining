@@ -10,18 +10,37 @@ import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
 
-export const MODEL = process.env.ORGANIZER_MODEL || "claude-opus-5-5";
+export const MODEL = process.env.ORGANIZER_MODEL || "claude-haiku-5-5";
 const EFFORT = process.env.ORGANIZER_EFFORT || "medium";
 // Bump when the prompt or the output shape changes, so cached meals are redone.
 const VERSION = 3;
 
-// Dollars per million tokens, for the run's cost estimate.
+// Dollars per million tokens, for the run's cost estimate: input, cache
+// write, cache read, output. Each answer is priced by the model that actually
+// wrote it, which can differ from MODEL when a fallback model answered.
 const PRICES = {
-  "claude-opus-5-5": [4, 20],
-  "claude-sonnet-5-5": [2, 10],
-  "claude-haiku-5-5": [0.1, 0.5],
-  "claude-fable-5-2": [8, 40],
+  "claude-opus-5-5": { input: 4, cacheWrite: 5, cacheRead: 0.2, output: 20 },
+  "claude-sonnet-5-5": { input: 2, cacheWrite: 2.5, cacheRead: 0.1, output: 10 },
+  "claude-haiku-5-5": { input: 0.1, cacheWrite: 0.125, cacheRead: 0.01, output: 0.5 },
+  "claude-fable-5-2": { input: 8, cacheWrite: 10, cacheRead: 0.2, output: 40 },
 };
+// Haiku 5.5 bills prompts over 100K tokens at five times its usual rates.
+const LONG_PROMPT = { "claude-haiku-5-5": 100_000 };
+
+// What one answer cost, from the token counts Claude reports, cache included.
+// An unknown model is priced as the dearest one listed, so the daily cap errs
+// on the safe side.
+export function costOf(model, u) {
+  const price = PRICES[model] || PRICES["claude-fable-5-2"];
+  const plain = u.input_tokens || 0;
+  const written = u.cache_creation_input_tokens || 0;
+  const read = u.cache_read_input_tokens || 0;
+  const limit = LONG_PROMPT[model];
+  const long = limit && plain + written + read > limit ? 5 : 1;
+  return (
+    (long * (plain * price.input + written * price.cacheWrite + read * price.cacheRead + (u.output_tokens || 0) * price.output)) / 1e6
+  );
+}
 
 export const KINDS = [
   "entree",
@@ -325,17 +344,23 @@ function api() {
   return client;
 }
 
-export const usage = { calls: 0, input: 0, output: 0, retries: 0, fallbacks: 0 };
+export const usage = { calls: 0, input: 0, cacheWrite: 0, cacheRead: 0, output: 0, cost: 0, retries: 0, fallbacks: 0, gaveUp: 0 };
 
 export function costSoFar() {
-  const [inPrice, outPrice] = PRICES[MODEL] || [0, 0];
-  return (usage.input * inPrice + usage.output * outPrice) / 1e6;
+  return usage.cost;
 }
 
 // Fallbacks let another Claude model finish the request if this one's safety
-// filter declines it. Not every account has them, so a rejected request is
-// sent once more without.
-let fallbacksOn = process.env.ORGANIZER_FALLBACKS !== "off";
+// filter declines it. Haiku has no server-side fallback, so they're only
+// asked for on the larger models. Not every account has them, so a rejected
+// request is sent once more without.
+let fallbacksOn = process.env.ORGANIZER_FALLBACKS !== "off" && !MODEL.startsWith("claude-haiku");
+
+// Claude answered, but the answer can't be used. Sending the same meal again
+// would most likely fail the same way, so such a meal isn't retried on later
+// runs. Anything else (a busy API, a dropped connection, a refused key) is
+// worth trying again.
+export class AnswerError extends Error {}
 
 // Set when the API turns the key away (bad key, no credit, spending limit).
 // Every later meal would fail the same way, so the rest of the run goes
@@ -372,12 +397,16 @@ async function ask(system, messages, schema) {
     }
     throw err;
   }
+  const u = response.usage;
   usage.calls++;
-  usage.input += response.usage.input_tokens;
-  usage.output += response.usage.output_tokens;
-  if (response.stop_reason === "refusal") throw new Error("declined by the model");
-  if (response.stop_reason === "max_tokens") throw new Error("answer was cut off");
-  if (!response.parsed_output) throw new Error("answer didn't match the expected shape");
+  usage.input += u.input_tokens || 0;
+  usage.cacheWrite += u.cache_creation_input_tokens || 0;
+  usage.cacheRead += u.cache_read_input_tokens || 0;
+  usage.output += u.output_tokens || 0;
+  usage.cost += costOf(response.model || MODEL, u);
+  if (response.stop_reason === "refusal") throw new AnswerError("declined by the model");
+  if (response.stop_reason === "max_tokens") throw new AnswerError("answer was cut off");
+  if (!response.parsed_output) throw new AnswerError("answer didn't match the expected shape");
   const text = response.content.find((b) => b.type === "text")?.text ?? "";
   return { parsed: response.parsed_output, text };
 }
@@ -409,12 +438,16 @@ export async function organizeWithClaude(hallName, meal) {
         },
       );
     } else {
-      throw new Error("failed checks twice: " + problems.join("; "));
+      throw new AnswerError("failed checks twice: " + problems.join("; "));
     }
   }
 }
 
 // One meal, Claude first, rules if Claude is unavailable or fails its checks.
+// When Claude answered and the answer couldn't be used, the result says so
+// (gaveUp), and later runs keep the rules version instead of paying for the
+// same meal again. A new model or prompt VERSION gives the meal a new cache
+// key, so it is tried afresh then.
 export async function organizeMeal(hallName, meal, { useClaude }) {
   if (useClaude && !unavailable) {
     try {
@@ -422,6 +455,10 @@ export async function organizeMeal(hallName, meal, { useClaude }) {
     } catch (err) {
       usage.fallbacks++;
       if (!unavailable) console.warn(`  ! ${hallName} ${meal.label}: ${err.message}; using rules`);
+      if (err instanceof AnswerError) {
+        usage.gaveUp++;
+        return { ...organizeByRules(meal), gaveUp: MODEL };
+      }
     }
   }
   return organizeByRules(meal);
