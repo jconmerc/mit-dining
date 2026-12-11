@@ -192,16 +192,29 @@ function renderTonight() {
 
 const hallsToday = () => (days[state.date] || { halls: {} }).halls;
 
+// Lunch and brunch run at the same time of day, so they share one tab.
+const MIDDAY = "lunch-brunch";
+const group = (key) => (key === "lunch" || key === "brunch" ? MIDDAY : key);
+const inMeal = (meal) => group(meal.key) === state.meal;
+// Meals only some halls serve: pick one and the hall list shrinks to those halls.
+const NARROW = [LATE, MIDDAY];
+
 // The meals served anywhere on the chosen day, earliest first.
 function mealsOn(date) {
   const seen = new Map();
   for (const hall of Object.values((days[date] || { halls: {} }).halls)) {
     for (const meal of hall.meals) {
+      const key = group(meal.key);
       const start = minutes(meal.start);
-      if (!seen.has(meal.key) || start < seen.get(meal.key).start) seen.set(meal.key, { key: meal.key, label: meal.label, start });
+      const had = seen.get(key) || { key, labels: new Set(), start };
+      had.labels.add(meal.label);
+      had.start = Math.min(had.start, start);
+      seen.set(key, had);
     }
   }
-  return [...seen.values()].sort((a, b) => a.start - b.start);
+  return [...seen.values()]
+    .map(({ key, labels, start }) => ({ key, start, label: labels.size > 1 ? [...labels].sort((a, b) => (a < b ? 1 : -1)).join("/") : [...labels][0] }))
+    .sort((a, b) => a.start - b.start);
 }
 
 // Keeps the chosen meal when the day changes, or picks the one that matters
@@ -209,16 +222,14 @@ function mealsOn(date) {
 function settleMeal() {
   const meals = state.hall ? (hallsToday()[state.hall] || { meals: [] }).meals : mealsOn(state.date);
   if (!meals.length) return (state.meal = "");
-  if (meals.some((m) => m.key === state.meal)) return;
-  const swap = { lunch: "brunch", brunch: "lunch" }[state.meal];
-  if (swap && meals.some((m) => m.key === swap)) return (state.meal = swap);
+  if (meals.some(inMeal)) return;
   if (state.date === campusNow().date) {
     const now = campusNow().minutes;
     const all = Object.values(hallsToday()).flatMap((h) => h.meals);
-    const live = meals.find((m) => all.some((x) => x.key === m.key && span(x)[1] > now));
-    if (live) return (state.meal = live.key);
+    const live = meals.find((m) => all.some((x) => group(x.key) === group(m.key) && span(x)[1] > now));
+    if (live) return (state.meal = group(live.key));
   }
-  state.meal = (meals.find((m) => m.key === "dinner") || meals[meals.length - 1]).key;
+  state.meal = group((meals.find((m) => m.key === "dinner") || meals[meals.length - 1]).key);
 }
 
 function headsFor(hall, meal) {
@@ -243,7 +254,7 @@ function sideBySide() {
   const without = [];
   for (const { id, name } of index.halls) {
     const hall = halls[id];
-    const meal = hall && hall.meals.find((m) => m.key === state.meal);
+    const meal = hall && hall.meals.find(inMeal);
     if (!meal) {
       without.push(hall && hall.closed && hall.closed !== "Closed" ? `${name} (${hall.closed.toLowerCase()})` : name);
       continue;
@@ -254,7 +265,7 @@ function sideBySide() {
     const { list, rest } = headsFor(hall, meal);
     const items = list.map((x) => `<li><span class="dn">${esc(x.dish.name)}</span>${dietTag(hall, x.dish)} <span class="st">${esc(x.station)}</span></li>`).join("");
     rows.push(
-      `<section class="hall"><header><b>${esc(name)}</b><span class="hrs">${hours(meal)}</span>${live ? '<span class="live">open now</span>' : ""}</header>` +
+      `<section class="hall"><header><b>${esc(name)}</b><span class="hrs">${state.meal === MIDDAY ? esc(meal.label) + " · " : ""}${hours(meal)}</span>${live ? '<span class="live">open now</span>' : ""}</header>` +
         (breakfast.length ? `<p class="bk"><b>Breakfast tonight:</b> ${esc(joinNames(breakfast))}</p>` : "") +
         (items ? `<ul class="heads">${items}</ul>` : `<p class="also">Nothing here fits that filter.</p>`) +
         (items && rest > 0 ? `<p class="also more-count">and ${rest} more on the full menu${hall.stale ? " (not refreshed today)" : ""}</p>` : "") +
@@ -262,8 +273,8 @@ function sideBySide() {
         `</section>`,
     );
   }
-  // Late night is only ever at a couple of halls; no need to list the rest.
-  if (without.length && state.meal !== LATE) {
+  // Late night, and lunch on a weekday, are only at a couple of halls; no need to list the rest.
+  if (without.length && !NARROW.includes(state.meal)) {
     const label = (mealsOn(state.date).find((m) => m.key === state.meal) || { label: "meal" }).label.toLowerCase();
     rows.push(`<section class="hall shut">No ${esc(label)} at ${esc(without.join(", "))}.</section>`);
   }
@@ -300,7 +311,7 @@ function oneHall() {
   const hall = hallsToday()[state.hall];
   if (!hall || hall.error) return `<div class="none">Couldn't read this hall's menu. <a href="${esc((hall || {}).url || index.source)}" target="_blank" rel="noopener">See it on MIT Dining</a>.</div>`;
   if (!hall.meals.length) return `<div class="none">${esc(hall.closed && hall.closed !== "Closed" ? hall.closed : "Closed this day")}.</div>`;
-  const meal = hall.meals.find((m) => m.key === state.meal);
+  const meal = hall.meals.find(inMeal);
   if (!meal) return `<div class="none">Not served here this day.</div>`;
 
   const stations = meal.stations
@@ -363,9 +374,10 @@ function render() {
 
   renderTonight();
   const halls = hallsToday();
-  // At late night only the halls that serve it are worth picking.
-  const late = state.meal === LATE && state.view !== "week";
-  const shown = index.halls.filter(({ id }) => !late || id === state.hall || (halls[id] && halls[id].meals.some((m) => m.key === LATE)));
+  // At late night, and lunch/brunch, only the halls that serve it are worth picking.
+  const narrow = NARROW.includes(state.meal) && state.view !== "week";
+  const shown = index.halls.filter(({ id }) => !narrow || id === state.hall || (halls[id] && halls[id].meals.some(inMeal)));
+  const mealLabel = (mealsOn(state.date).find((m) => m.key === state.meal) || { label: "" }).label;
   $("halls").innerHTML =
     `<li>${button("", 'data-hall=""', !state.hall, "All halls")}</li>` +
     shown
@@ -389,7 +401,7 @@ function render() {
   $("dayselect").innerHTML =
     index.dates.map((d) => option(d, d === today || dayLabel(d, "short") === "Tomorrow" ? dayLabel(d, "short") : `${dayLabel(d, "short")}, ${dayLabel(d, "date")}`, !inWeek && d === state.date)).join("") + (hall ? option("week", "Whole week", inWeek) : "");
   $("hallselect").innerHTML =
-    option("", late ? "All late night" : "All halls", !state.hall) +
+    option("", narrow ? `All ${mealLabel.toLowerCase()}` : "All halls", !state.hall) +
     shown
       .map(({ id, name }) => {
         const h = halls[id];
@@ -401,10 +413,10 @@ function render() {
   const week = hall && state.view === "week";
   const meals = hall ? (halls[state.hall] || { meals: [] }).meals : mealsOn(state.date);
   const toggle = hall ? `<span class="side">${button("pick", 'data-view="day"', !week, "Day")}${button("pick", 'data-view="week"', week, "Week")}</span>` : "";
-  $("meals").innerHTML = (week ? "" : meals.map((m) => button("pick", `data-meal="${m.key}"`, m.key === state.meal, esc(m.label))).join("")) + toggle;
+  $("meals").innerHTML = (week ? "" : meals.map((m) => button("pick", `data-meal="${group(m.key)}"`, inMeal(m), esc(m.label))).join("")) + toggle;
   $("meals").hidden = !meals.length && !hall;
 
-  const meal = hall && !week ? (halls[state.hall] || { meals: [] }).meals.find((m) => m.key === state.meal) : null;
+  const meal = hall && !week ? (halls[state.hall] || { meals: [] }).meals.find(inMeal) : null;
   $("title").innerHTML = `${esc(hall ? hall.name : "All halls")}<span class="hrs">${week ? "This week" : dayLabel(state.date)}${meal ? " · " + hours(meal) : ""}</span>`;
   $("view").innerHTML = !hall ? sideBySide() : week ? wholeWeek() : oneHall();
 
@@ -432,7 +444,7 @@ function readHash() {
   const params = new URLSearchParams(location.hash.slice(1));
   state.date = index.dates.includes(params.get("d")) ? params.get("d") : "";
   state.hall = index.halls.some((h) => h.id === params.get("h")) ? params.get("h") : "";
-  state.meal = params.get("m") || "";
+  state.meal = group(params.get("m") || "");
   state.view = params.get("v") === "week" ? "week" : "day";
   state.diet = DIETS.some(([key]) => key === params.get("only")) ? params.get("only") : "";
   state.avoid = new Set((params.get("no") || "").split(",").filter((key) => AVOID.some(([k]) => k === key)));
