@@ -91,6 +91,102 @@ function dietTag(hall, dish) {
   return words.length ? `<span class="tg">${words.join(" · ")}</span>` : "";
 }
 
+// ------------------------------------------------------------- late night
+
+const LATE = "late-night";
+// Maseeh's late night is sometimes breakfast. These names give it away.
+const BREAKFAST = /pancake|waffle|french toast|scrambled|omelet|breakfast|\beggs?\b|bacon|sausage|home ?fries|hash ?brown/i;
+const STRONG_BREAKFAST = /pancake|waffle|french toast|scrambled|omelet|breakfast/i;
+// What sits beside the mains every night: worth no mention in a summary.
+const FILLER = /potato chips|yogurt|fruit salad|garden salad|cucumber salad|made to order|syrup|ketchup|soy sauce|pickled ginger|wasabi/i;
+
+function shiftDate(date, by) {
+  const d = new Date(date + "T12:00:00Z");
+  d.setUTCDate(d.getUTCDate() + by);
+  return d.toISOString().slice(0, 10);
+}
+const partName = (hall, part) => part.name || (hall.items[part.id] || {}).n || "";
+
+// Every food in a meal by its own name, with a bar or a lumped "special"
+// opened up into its parts, filler dropped, each name once.
+function foods(hall, meal) {
+  const seen = new Set();
+  const out = [];
+  for (const station of meal.stations) {
+    for (const dish of station.dishes) {
+      const named = dish.parts.length > 1 ? dish.parts.filter((p) => !filtering() || partFits(hall, p.id)).map((p) => partName(hall, p)) : dishFits(hall, dish) ? [dish.name] : [];
+      for (const name of named) {
+        const key = name.toLowerCase();
+        if (!name || FILLER.test(name) || seen.has(key)) continue;
+        seen.add(key);
+        out.push(name);
+      }
+    }
+  }
+  return out;
+}
+
+// The breakfast foods on a late-night menu, or [] if it isn't breakfast night.
+function breakfastAt(hall, meal) {
+  if (!meal || meal.key !== LATE) return [];
+  const found = foods(hall, meal).filter((name) => BREAKFAST.test(name));
+  return found.some((name) => STRONG_BREAKFAST.test(name)) || found.length >= 2 ? found : [];
+}
+const lower = (name, i) => (i === 0 ? name : name.charAt(0).toLowerCase() + name.slice(1));
+const joinNames = (names, start = 0) => names.map((name, i) => lower(name, i + start)).join(", ");
+
+// The late night going on now, if any: today's, or last night's when it's
+// past midnight and a hall is still open.
+function lateNightNow() {
+  if (!index) return null;
+  const { date, minutes: now } = campusNow();
+  for (const [day, at] of [[date, now], [shiftDate(date, -1), now + 1440]]) {
+    const halls = (days[day] || { halls: {} }).halls;
+    const open = index.halls
+      .map(({ id, name }) => {
+        const hall = halls[id];
+        const meal = hall && hall.meals.find((m) => m.key === LATE);
+        return meal ? { id, name, hall, meal } : null;
+      })
+      .filter(Boolean);
+    if (!open.length) continue;
+    const start = Math.min(...open.map((x) => span(x.meal)[0]));
+    const end = Math.max(...open.map((x) => span(x.meal)[1]));
+    if (at >= start && at < end) return { date: day, at, open };
+  }
+  return null;
+}
+
+let tonightHidden = false;
+
+function renderTonight() {
+  const box = $("tonight");
+  const now = lateNightNow();
+  if (!now || tonightHidden) {
+    box.hidden = true;
+    return;
+  }
+  const rows = now.open.map(({ id, name, hall, meal }) => {
+    const [start, end] = span(meal);
+    const state = now.at >= start && now.at < end ? `<span class="live">open now</span>` : `<span class="st">opens ${clock(meal.start)}</span>`;
+    const all = foods(hall, meal);
+    const breakfast = breakfastAt(hall, meal);
+    let body;
+    if (breakfast.length) {
+      const rest = all.filter((n) => !breakfast.includes(n));
+      body =
+        `<p class="bk"><b>Breakfast tonight:</b> ${esc(joinNames(breakfast))}</p>` +
+        (rest.length ? `<p>Also ${esc(joinNames(rest.slice(0, 6), 1))}${rest.length > 6 ? " and more" : ""}</p>` : "");
+    } else {
+      const lead = id === "maseeh" ? "No breakfast tonight. " : "";
+      body = all.length ? `<p>${lead}${esc(joinNames(all.slice(0, 7)))}${all.length > 7 ? " and more" : ""}</p>` : `<p>${lead}Just the usual snacks and salad.</p>`;
+    }
+    return `<div class="tn"><header><b>${esc(name)}</b><span class="hrs">${hours(meal)}</span>${state}</header>${body}<button class="plain" data-tonight="${id}">Full menu</button></div>`;
+  });
+  box.innerHTML = `<header class="tnhead"><h2>Late night now</h2><button class="plain" data-tonight="hide">Hide</button></header>` + rows.join("");
+  box.hidden = false;
+}
+
 // ------------------------------------------------------------------ views
 
 const hallsToday = () => (days[state.date] || { halls: {} }).halls;
@@ -129,6 +225,13 @@ function headsFor(hall, meal) {
   const heads = all.filter((x) => x.dish.headline);
   if (heads.length) return { list: heads, rest: all.length - heads.length };
   // Nothing marked as a main (or none survive the filter): show what does fit.
+  // At late night that means every food by name, so a lumped "Late night
+  // special" doesn't hide what's in it.
+  if (meal.key === LATE) {
+    const breakfast = breakfastAt(hall, meal);
+    const names = foods(hall, meal).filter((name) => !breakfast.includes(name));
+    return { list: names.slice(0, 8).map((name) => ({ dish: { name, parts: [] }, station: "" })), rest: Math.max(0, names.length - 8) };
+  }
   const fill = all.filter((x) => !["condiment", "beverage"].includes(x.dish.kind)).slice(0, 8);
   return { list: fill, rest: all.length - fill.length };
 }
@@ -144,18 +247,22 @@ function sideBySide() {
       without.push(hall && hall.closed && hall.closed !== "Closed" ? `${name} (${hall.closed.toLowerCase()})` : name);
       continue;
     }
-    const live = state.date === campusNow().date && status(hall).meal === meal.key;
+    const night = meal.key === LATE ? lateNightNow() : null;
+    const live = night ? night.date === state.date && night.at >= span(meal)[0] && night.at < span(meal)[1] : state.date === campusNow().date && status(hall).meal === meal.key;
+    const breakfast = breakfastAt(hall, meal);
     const { list, rest } = headsFor(hall, meal);
     const items = list.map((x) => `<li><span class="dn">${esc(x.dish.name)}</span>${dietTag(hall, x.dish)} <span class="st">${esc(x.station)}</span></li>`).join("");
     rows.push(
       `<section class="hall"><header><b>${esc(name)}</b><span class="hrs">${hours(meal)}</span>${live ? '<span class="live">open now</span>' : ""}</header>` +
+        (breakfast.length ? `<p class="bk"><b>Breakfast tonight:</b> ${esc(joinNames(breakfast))}</p>` : "") +
         (items ? `<ul class="heads">${items}</ul>` : `<p class="also">Nothing here fits that filter.</p>`) +
         (items && rest > 0 ? `<p class="also more-count">and ${rest} more on the full menu${hall.stale ? " (not refreshed today)" : ""}</p>` : "") +
         `<button class="plain full" data-hall="${id}">Full menu</button>` +
         `</section>`,
     );
   }
-  if (without.length) {
+  // Late night is only ever at a couple of halls; no need to list the rest.
+  if (without.length && state.meal !== LATE) {
     const label = (mealsOn(state.date).find((m) => m.key === state.meal) || { label: "meal" }).label.toLowerCase();
     rows.push(`<section class="hall shut">No ${esc(label)} at ${esc(without.join(", "))}.</section>`);
   }
@@ -215,7 +322,9 @@ function oneHall() {
       `</dl></details>`
     : "";
   const sum = meal.summary && !filtering() ? `<p class="sum">${esc(meal.summary)}</p>` : "";
-  return `<p class="hours-m">${esc(meal.label)}, ${hours(meal)}</p>` + sum + (stations || `<div class="none">Nothing on today's menu fits that filter.</div>`) + always;
+  const breakfast = breakfastAt(hall, meal);
+  const bk = breakfast.length ? `<p class="bk sumbk"><b>Breakfast tonight:</b> ${esc(joinNames(breakfast))}</p>` : "";
+  return `<p class="hours-m">${esc(meal.label)}, ${hours(meal)}</p>` + bk + sum + (stations || `<div class="none">Nothing on today's menu fits that filter.</div>`) + always;
 }
 
 function wholeWeek() {
@@ -224,9 +333,13 @@ function wholeWeek() {
     const hall = ((days[date] || { halls: {} }).halls || {})[state.hall];
     if (!hall) continue;
     const meals = hall.meals.map((meal) => {
+      const label = `<span>${esc(meal.label)} · ${hours(meal)}</span>`;
+      const breakfast = breakfastAt(hall, meal);
+      if (breakfast.length) return `<p>${label} <b class="bkw">Breakfast:</b> ${esc(joinNames(breakfast))}</p>`;
       const heads = meal.stations.flatMap((s) => s.dishes).filter((d) => d.headline && dishFits(hall, d));
-      const text = !filtering() && meal.summary ? meal.summary : heads.slice(0, 5).map((d) => d.name).join(", ");
-      return `<p><span>${esc(meal.label)}</span> ${esc(text || (filtering() ? "nothing marked for that filter" : "the usual bars"))}</p>`;
+      let text = !filtering() && meal.summary ? meal.summary : heads.slice(0, 5).map((d) => d.name).join(", ");
+      if (!text && meal.key === LATE) text = joinNames(foods(hall, meal).slice(0, 5));
+      return `<p>${label} ${esc(text || (filtering() ? "nothing marked for that filter" : "the usual bars"))}</p>`;
     });
     rows.push(`<div class="wday"><button class="plain" data-date="${date}">${dayLabel(date, "short")} <span class="st">${dayLabel(date, "date")}</span></button><div>${meals.join("") || `<p><span>${esc(hall.closed || "Closed")}</span></p>`}</div></div>`);
   }
@@ -247,10 +360,14 @@ function render() {
 
   $("days").innerHTML = index.dates.map((d) => button("pick", `data-date="${d}"`, d === state.date, `${dayLabel(d, "short")}<small>${dayLabel(d, "date")}</small>`)).join("");
 
+  renderTonight();
   const halls = hallsToday();
+  // At late night only the halls that serve it are worth picking.
+  const late = state.meal === LATE && state.view !== "week";
+  const shown = index.halls.filter(({ id }) => !late || id === state.hall || (halls[id] && halls[id].meals.some((m) => m.key === LATE)));
   $("halls").innerHTML =
     `<li>${button("", 'data-hall=""', !state.hall, "All halls")}</li>` +
-    index.halls
+    shown
       .map(({ id, name }) => {
         const h = halls[id];
         const st = state.date === today ? status(h) : { text: h && h.meals.length ? "" : "closed" };
@@ -271,8 +388,8 @@ function render() {
   $("dayselect").innerHTML =
     index.dates.map((d) => option(d, d === today || dayLabel(d, "short") === "Tomorrow" ? dayLabel(d, "short") : `${dayLabel(d, "short")}, ${dayLabel(d, "date")}`, !inWeek && d === state.date)).join("") + (hall ? option("week", "Whole week", inWeek) : "");
   $("hallselect").innerHTML =
-    option("", "All halls", !state.hall) +
-    index.halls
+    option("", late ? "All late night" : "All halls", !state.hall) +
+    shown
       .map(({ id, name }) => {
         const h = halls[id];
         const shut = state.date === today ? !status(h).open && status(h).text === "closed" : !(h && h.meals.length);
@@ -338,7 +455,21 @@ document.addEventListener("click", (event) => {
     el.setAttribute("aria-expanded", String(!more.hidden));
     return;
   }
-  if ("date" in d) {
+  if ("tonight" in d) {
+    if (d.tonight === "hide") {
+      tonightHidden = true;
+      sessionStorage.setItem("tonightHidden", campusNow().date);
+    } else {
+      const now = lateNightNow();
+      if (now) state.date = now.date;
+      state.hall = d.tonight;
+      state.meal = LATE;
+      state.view = "day";
+      render();
+      $("view").scrollIntoView({ behavior: "smooth", block: "start" });
+      return;
+    }
+  } else if ("date" in d) {
     state.date = d.date;
     state.view = "day";
   } else if ("hall" in d) {
@@ -457,12 +588,23 @@ async function load() {
     $("view").innerHTML = `<div class="none">Couldn't load the menus. <a href="https://mit.cafebonappetit.com/" target="_blank" rel="noopener">MIT Dining's own site</a> has them.</div>`;
     return;
   }
+  const chosen = Boolean(location.hash.slice(1));
   readHash();
+  tonightHidden = sessionStorage.getItem("tonightHidden") === campusNow().date;
   // The chosen day first, so the page fills in quickly; the rest follow.
-  days[state.date] = await getJson(`data/days/${state.date}.json`).catch(() => null);
+  // Yesterday comes too when it's listed, for a late night that runs past
+  // midnight.
+  const first = [state.date, shiftDate(campusNow().date, -1)].filter((d, i) => i === 0 || (index.dates.includes(d) && d !== state.date));
+  await Promise.all(first.map(async (d) => (days[d] = await getJson(`data/days/${d}.json`).catch(() => null))));
+  // Opened during late night with nothing picked: go straight to it.
+  const night = lateNightNow();
+  if (night && !chosen) {
+    state.date = night.date;
+    state.meal = LATE;
+  }
   render();
   await Promise.all(
-    index.dates.filter((d) => d !== state.date).map(async (d) => {
+    index.dates.filter((d) => !(d in days)).map(async (d) => {
       days[d] = await getJson(`data/days/${d}.json`).catch(() => null);
     }),
   );
