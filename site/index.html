@@ -157,13 +157,8 @@
   .bk b, .bkw { color: var(--warn); font-weight: 600; }
   .sumbk { padding-top: 10px; }
 
-  /* A first visit's hello, and the home screen help. */
+  /* The home screen help. */
   .install { flex: none; align-self: center; padding: 6px 12px; border: 1px solid var(--ink); border-radius: 999px; background: var(--paper); cursor: pointer; font-size: 13.5px; font-weight: 600; white-space: nowrap; }
-  .welcome { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; margin: 18px 0 6px; padding: 14px 16px; border-radius: 8px; background: var(--ink); color: var(--bg); max-width: 760px; }
-  .welcome h2 { margin: 0; font: 400 24px/1.2 "Iowan Old Style", Palatino, Georgia, serif; }
-  .welcome p { margin: 2px 0 0; opacity: .8; font-size: 14.5px; }
-  .welcome > div { flex: 1 1 240px; }
-  .welcome button { flex: none; height: 40px; padding: 0 22px; border: 0; border-radius: 8px; background: var(--bg); color: var(--ink); font-weight: 600; cursor: pointer; }
   .howto { position: fixed; inset: 0; z-index: 10; display: flex; align-items: flex-end; justify-content: center; background: rgba(0, 0, 0, .45); }
   .howto > div { width: 100%; max-width: 520px; padding: 20px 20px calc(20px + env(safe-area-inset-bottom)); border-radius: 14px 14px 0 0; background: var(--paper); }
   .howto h2 { margin: 0 0 10px; font: 400 24px/1.2 "Iowan Old Style", Palatino, Georgia, serif; }
@@ -185,9 +180,7 @@
     .fresh, .tries, .days, aside, #title { display: none; }
     .top { flex-wrap: nowrap; }
     .install { margin-left: auto; }
-    .welcome { margin: 14px 0 4px; }
-    .welcome button { width: 100%; height: 46px; }
-    .ask { margin: 14px 0 16px; }
+        .ask { margin: 14px 0 16px; }
     .askbar input, .keybox input, .go { height: 48px; border-radius: 8px; }
     .cols { display: block; }
 
@@ -245,11 +238,6 @@
     <span class="fresh" id="fresh"></span>
     <button class="install" id="install" type="button" hidden>Add to Home Screen</button>
   </header>
-
-  <section class="welcome" id="welcome" aria-label="Welcome" hidden>
-    <div><h2>Hello, Sigma Nu!</h2><p>Every dining hall's menu for the week in one place. At late night it opens on what Maseeh and Simmons have.</p></div>
-    <button id="welcomeok" type="button">Okay</button>
-  </section>
 
   <section class="tonight" id="tonight" aria-label="Late night now" hidden></section>
 

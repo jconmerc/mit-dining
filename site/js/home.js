@@ -1,26 +1,5 @@
-// The welcome on a first visit, and the "Add to Home Screen" help for phones.
+// The "Add to Home Screen" help for phones.
 const $ = (id) => document.getElementById(id);
-
-function remember(key) {
-  try {
-    localStorage.setItem(key, "1");
-  } catch {}
-}
-function seen(key) {
-  try {
-    return localStorage.getItem(key) === "1";
-  } catch {
-    return false;
-  }
-}
-
-// ---------------------------------------------------------------- welcome
-
-if (!seen("dining-welcomed")) $("welcome").hidden = false;
-$("welcomeok").addEventListener("click", () => {
-  remember("dining-welcomed");
-  $("welcome").hidden = true;
-});
 
 // ---------------------------------------------------------- home screen
 
