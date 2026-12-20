@@ -12,7 +12,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { HALLS, SOURCE, campusDate, hallUrl } from "./halls.mjs";
-import { fetchHallDay } from "./fetch.mjs";
+import { fetchHallDay, readTooLittle } from "./fetch.mjs";
 import { MODEL, cleanNames, costSoFar, mealKey, organizeMeal, tidy, unavailable, usage } from "./organize.mjs";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -68,17 +68,16 @@ async function main() {
     }
   });
   const good = fetched.filter((d) => !d.failed);
-  const featuredCount = good.reduce(
-    (n, d) => n + d.meals.reduce((m, meal) => m + meal.stations.reduce((s, st) => s + st.items.filter((i) => i.featured).length, 0), 0),
-    0,
-  );
-  console.log(`Fetched ${good.length}/${fetched.length} hall-days, ${featuredCount} menu items`);
+  const { items: featuredCount, closedDays, tooLittle } = readTooLittle(fetched);
+  console.log(`Fetched ${good.length}/${fetched.length} hall-days, ${featuredCount} menu items, ${closedDays} closed`);
   // If the vendor's pages changed shape, everything comes back empty. Keep
-  // the data already published instead of replacing it with nothing.
-  if (featuredCount < 50) {
+  // the data already published instead of replacing it with nothing. When
+  // the halls themselves say they're closed (winter break), publish that.
+  if (tooLittle) {
     console.error("Almost nothing was read. Leaving the published data as it is.");
     process.exit(1);
   }
+  if (featuredCount < 50) console.log("Every hall with no menu says it's closed, so the closed days are published.");
 
   // 2. Organise each distinct meal once.
   const index = readJson(path.join(CACHE, "index.json"), {});

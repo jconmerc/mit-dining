@@ -142,3 +142,23 @@ export async function fetchHallDay(hall, date, { retries = 2 } = {}) {
   }
   throw new Error(`${hall.id} ${date}: ${lastError.message}`);
 }
+
+// Decides whether a run read too little to trust. Few menu items can mean the
+// vendor's pages changed shape, which should keep the published data as it
+// is. It can also mean every hall is shut, as over winter break, when each
+// page says so and the "closed" days are worth publishing. So a thin run is
+// only trusted when most pages were read and every hall-day with no dishes
+// was marked closed by its own page.
+export function readTooLittle(fetched, { minItems = 50 } = {}) {
+  const good = fetched.filter((d) => !d.failed);
+  const items = good.reduce(
+    (n, d) => n + d.meals.reduce((m, meal) => m + meal.stations.reduce((s, st) => s + st.items.filter((i) => i.featured).length, 0), 0),
+    0,
+  );
+  if (items >= minItems) return { items, closedDays: 0, tooLittle: false };
+  const hasDishes = (d) => d.meals.some((meal) => meal.stations.some((st) => st.items.length));
+  const closedDays = good.filter((d) => d.closed).length;
+  const allExplained = good.every((d) => d.closed || hasDishes(d));
+  const mostRead = good.length * 2 >= fetched.length;
+  return { items, closedDays, tooLittle: !(good.length && mostRead && allExplained && closedDays) };
+}
